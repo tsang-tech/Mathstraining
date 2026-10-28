@@ -79,7 +79,8 @@
       { id: 'p4_decAdd', name: '一位小數加減法' },
       { id: 'p4_mul2x2', name: '兩位數乘兩位數' },
       { id: 'p4_mul3x2', name: '三位數乘兩位數' },
-      { id: 'p4_div3x2', name: '三位數除以兩位數 (可有餘數)' }
+      { id: 'p4_div3x2', name: '三位數除以兩位數 (可有餘數)' },
+      { id: 'p4_factors', name: '找因數 (10-100)' } /* 新增的因數課題 */
     ],
     p5: [
       { id: 'p5_fracMix', name: '異分母分數加減法' },
@@ -278,6 +279,20 @@
         a = remainder === 0 ? `${quotient}` : `${quotient} ... ${remainder}`;
         break;
       }
+      // 新增：找因數
+      case 'p4_factors': {
+        let n = rand(10, 100); // 範圍設定為 10-100
+        let factors = [];
+        // 由小到大找出所有因數，陣列自然會順次序排列
+        for (let i = 1; i <= n; i++) {
+          if (n % i === 0) {
+            factors.push(i);
+          }
+        }
+        q = `列出 ${n} 的所有因數`;
+        a = factors.join(', ');
+        break;
+      }
 
       // 小五
       case 'p5_fracMix': {
@@ -338,7 +353,11 @@
     if (!topicId) return;
 
     currentQuestions = [];
-    for (let i = 0; i < 3; i++) {
+    
+    // 如果選擇了因數課題，則出 5 題；其他課題維持 3 題
+    let questionCount = (topicId === 'p4_factors') ? 5 : 3;
+    
+    for (let i = 0; i < questionCount; i++) {
       currentQuestions.push(createQuestion(topicId));
     }
 
@@ -369,6 +388,5 @@
     renderQuestions();
   }
 </script>
-
 </body>
 </html>
