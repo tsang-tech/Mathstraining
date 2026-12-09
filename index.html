@@ -80,7 +80,9 @@
       { id: 'p4_mul2x2', name: '兩位數乘兩位數' },
       { id: 'p4_mul3x2', name: '三位數乘兩位數' },
       { id: 'p4_div3x2', name: '三位數除以兩位數 (可有餘數)' },
-      { id: 'p4_factors', name: '找因數 (10-100)' } /* 新增的因數課題 */
+      { id: 'p4_factors', name: '找因數 (10-100)' },
+      { id: 'p4_hcf', name: '最大公因數 (100以內)' }, /* 新增 */
+      { id: 'p4_lcm', name: '最小公倍數 (100以內)' }  /* 新增 */
     ],
     p5: [
       { id: 'p5_fracMix', name: '異分母分數加減法' },
@@ -103,6 +105,50 @@
 
   function gcd(a, b) {
     return b === 0 ? a : gcd(b, a % b);
+  }
+
+  function lcm(a, b) {
+    return (a * b) / gcd(a, b);
+  }
+
+  // 產生 100 以內、較高機率可整除（有公因數或倍數關係）的兩個不同正整數
+  function generateDivisiblePair(isLcm = false) {
+    let n1, n2;
+    const r = Math.random();
+
+    if (r < 0.65) {
+      // 65%：兩數擁有大於 1 的公因數（適合短除法）
+      const g = rand(2, 20);
+      const maxMult = Math.floor(100 / g);
+      const cap = Math.min(maxMult, isLcm ? 10 : 15);
+      const m = rand(2, cap);
+      let n;
+      do {
+        n = rand(2, cap);
+      } while (n === m);
+      n1 = g * m;
+      n2 = g * n;
+    } else if (r < 0.90) {
+      // 25%：倍數關係（其中一數直接被另一數整除）
+      n1 = rand(3, 33);
+      const maxK = Math.min(Math.floor(100 / n1), 9);
+      const k = rand(2, maxK);
+      n2 = n1 * k;
+    } else {
+      // 10%：一般隨機數（保留少量互質情況；LCM 限制數字大小免得答案過大）
+      const maxVal = isLcm ? 15 : 50;
+      const minVal = isLcm ? 3 : 10;
+      n1 = rand(minVal, maxVal);
+      do {
+        n2 = rand(minVal, maxVal);
+      } while (n2 === n1);
+    }
+
+    // 隨機對調位置，避免較小數字固定排在前面
+    if (Math.random() > 0.5) {
+      return [n2, n1];
+    }
+    return [n1, n2];
   }
 
   function updateTopics() {
@@ -279,11 +325,9 @@
         a = remainder === 0 ? `${quotient}` : `${quotient} ... ${remainder}`;
         break;
       }
-      // 新增：找因數
       case 'p4_factors': {
-        let n = rand(10, 100); // 範圍設定為 10-100
+        let n = rand(10, 100);
         let factors = [];
-        // 由小到大找出所有因數，陣列自然會順次序排列
         for (let i = 1; i <= n; i++) {
           if (n % i === 0) {
             factors.push(i);
@@ -291,6 +335,20 @@
         }
         q = `列出 ${n} 的所有因數`;
         a = factors.join(', ');
+        break;
+      }
+      // 新增：最大公因數
+      case 'p4_hcf': {
+        const [n1, n2] = generateDivisiblePair(false);
+        q = `求 ${n1} 和 ${n2} 的最大公因數 (H.C.F.)`;
+        a = `${gcd(n1, n2)}`;
+        break;
+      }
+      // 新增：最小公倍數
+      case 'p4_lcm': {
+        const [n1, n2] = generateDivisiblePair(true);
+        q = `求 ${n1} 和 ${n2} 的最小公倍數 (L.C.M.)`;
+        a = `${lcm(n1, n2)}`;
         break;
       }
 
@@ -354,7 +412,7 @@
 
     currentQuestions = [];
     
-    // 如果選擇了因數課題，則出 5 題；其他課題維持 3 題
+    // 因數課題出 5 題；其餘課題（包含最大公因數、最小公倍數）維持 3 題
     let questionCount = (topicId === 'p4_factors') ? 5 : 3;
     
     for (let i = 0; i < questionCount; i++) {
