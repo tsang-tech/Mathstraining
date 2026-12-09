@@ -67,13 +67,13 @@
     p3: [
       { id: 'p3_div', name: '表內除法 (無餘數)' },
       { id: 'p3_addsub3', name: '三位數加減法' },
-      { id: 'p3_mixAddSub23', name: '兩位或三位數加減混合' }, /* 新增 */
+      { id: 'p3_mixAddSub34', name: '三位或四位數加減混合 (含括號)' }, /* 已更新 */
       { id: 'p3_mul2x1', name: '兩位數乘一位數' },
       { id: 'p3_mul3x1', name: '三位數乘一位數' },
       { id: 'p3_div2x1', name: '兩位數除以一位數 (可有餘數)' },
       { id: 'p3_div3x1', name: '三位數除以一位數 (可有餘數)' },
       { id: 'p3_mixMulDiv', name: '乘除混合運算' },
-      { id: 'p3_timeConvert', name: '24小時制與12小時制互換' } /* 新增 */
+      { id: 'p3_timeConvert', name: '24小時制與12小時制互換' }
     ],
     p4: [
       { id: 'p4_fourOps', name: '四則混合運算 (含括號)' },
@@ -157,6 +157,69 @@
     return [n1, n2];
   }
 
+  // 產生小三「三位或四位數加減混合」題目（可指定是否加入括號）
+  function createP3MixAddSub34(useParens) {
+    let q = '', a = '';
+
+    if (useParens) {
+      const r = Math.random();
+      if (r < 0.45) {
+        // 45%：n1 - (n2 + n3) —— 考核先算括號內加法再減
+        const n2 = Math.random() < 0.5 ? rand(1000, 3500) : rand(150, 999);
+        const n3 = Math.random() < 0.5 ? rand(1000, 3500) : rand(150, 999);
+        const sum = n2 + n3;
+        const n1 = rand(sum + 100, Math.min(sum + 2500, 9999));
+        q = `${n1} - (${n2} + ${n3}) = ?`;
+        a = `${n1 - sum}`;
+      } else if (r < 0.85) {
+        // 40%：n1 - (n2 - n3) —— 考核先算括號內減法再減
+        const n2 = Math.random() < 0.65 ? rand(1200, 7500) : rand(350, 999);
+        const n3 = (n2 >= 1200 && Math.random() < 0.55)
+          ? rand(1000, n2 - 100)
+          : rand(120, Math.min(n2 - 100, 999));
+        const diff = n2 - n3;
+        const n1 = rand(diff + 100, Math.min(diff + 2500, 9999));
+        q = `${n1} - (${n2} - ${n3}) = ?`;
+        a = `${n1 - diff}`;
+      } else {
+        // 15%：n1 + (n2 - n3)
+        const n1 = Math.random() < 0.55 ? rand(1000, 7999) : rand(150, 999);
+        const n2 = Math.random() < 0.6 ? rand(1200, 7999) : rand(350, 999);
+        const n3 = (n2 >= 1200 && Math.random() < 0.55)
+          ? rand(1000, n2 - 100)
+          : rand(120, Math.min(n2 - 100, 999));
+        q = `${n1} + (${n2} - ${n3}) = ?`;
+        a = `${n1 + (n2 - n3)}`;
+      }
+    } else {
+      // 無括號：由左至右計算（確保中間步驟與最終答案皆大於 0）
+      if (Math.random() < 0.5) {
+        // 先加後減：n1 + n2 - n3
+        const n1 = Math.random() < 0.55 ? rand(1000, 5500) : rand(150, 999);
+        const n2 = Math.random() < 0.55 ? rand(1000, 4000) : rand(150, 999);
+        const sum = n1 + n2;
+        const maxN3 = Math.min(sum - 100, 8999);
+        const n3 = (maxN3 >= 1100 && Math.random() < 0.55)
+          ? rand(1000, maxN3)
+          : rand(120, Math.min(maxN3, 999));
+        q = `${n1} + ${n2} - ${n3} = ?`;
+        a = `${sum - n3}`;
+      } else {
+        // 先減後加：n1 - n2 + n3
+        const n1 = Math.random() < 0.65 ? rand(1200, 8999) : rand(350, 999);
+        const maxN2 = n1 - 100;
+        const n2 = (maxN2 >= 1100 && Math.random() < 0.55)
+          ? rand(1000, maxN2)
+          : rand(120, Math.min(maxN2, 999));
+        const n3 = Math.random() < 0.55 ? rand(1000, 5000) : rand(150, 999);
+        q = `${n1} - ${n2} + ${n3} = ?`;
+        a = `${n1 - n2 + n3}`;
+      }
+    }
+
+    return { question: q, answer: a };
+  }
+
   function updateTopics() {
     const grade = document.getElementById('gradeSelect').value;
     const topicSelect = document.getElementById('topicSelect');
@@ -178,7 +241,7 @@
     topicSelect.disabled = false;
   }
 
-  function createQuestion(topicId) {
+  function createQuestion(topicId, options = {}) {
     let q = '', a = '';
     
     switch (topicId) {
@@ -249,29 +312,9 @@
         }
         break;
       }
-      // 新增：兩位或三位數加減混合（確保中間步驟與最終答案皆不為負數）
-      case 'p3_mixAddSub23': {
-        const pickNum = () => Math.random() < 0.65 ? rand(100, 899) : rand(15, 99);
-        let n1, n2, n3;
-        if (Math.random() < 0.5) {
-          // 先加後減：n1 + n2 - n3
-          n1 = pickNum();
-          n2 = pickNum();
-          const sum = n1 + n2;
-          const maxN3 = Math.min(sum - 1, 950);
-          n3 = (maxN3 >= 100 && Math.random() < 0.65) ? rand(100, maxN3) : rand(10, Math.min(maxN3, 99));
-          q = `${n1} + ${n2} - ${n3} = ?`;
-          a = `${n1 + n2 - n3}`;
-        } else {
-          // 先減後加：n1 - n2 + n3
-          n1 = Math.random() < 0.75 ? rand(120, 999) : rand(40, 99);
-          const maxN2 = n1 - 1;
-          n2 = (maxN2 >= 100 && Math.random() < 0.6) ? rand(100, maxN2) : rand(10, Math.min(maxN2, 99));
-          n3 = pickNum();
-          q = `${n1} - ${n2} + ${n3} = ?`;
-          a = `${n1 - n2 + n3}`;
-        }
-        break;
+      // 已更新：三位或四位數加減混合 (含括號)
+      case 'p3_mixAddSub34': {
+        return createP3MixAddSub34(Boolean(options.useParens));
       }
       case 'p3_mul2x1': {
         let n1 = rand(10, 99), n2 = rand(2, 9);
@@ -310,16 +353,15 @@
         a = `${(aVal / b) * c}`;
         break;
       }
-      // 新增：24小時制與12小時制互換
       case 'p3_timeConvert': {
         const r = Math.random();
         let h;
         if (r < 0.55) {
-          h = rand(13, 23); // 下午 1:xx - 11:xx
+          h = rand(13, 23);
         } else if (r < 0.80) {
-          h = rand(1, 11);  // 上午 1:xx - 11:xx
+          h = rand(1, 11);
         } else {
-          h = Math.random() < 0.5 ? 0 : 12; // 午夜 00:xx 或 中午 12:xx
+          h = Math.random() < 0.5 ? 0 : 12;
         }
         const m = rand(0, 59);
         const time24 = `${pad2(h)}:${pad2(m)}`;
@@ -476,9 +518,20 @@
     
     // 因數課題出 5 題；其餘課題維持 3 題
     let questionCount = (topicId === 'p4_factors') ? 5 : 3;
+
+    // 小三加減混合：3 題中固定 2 題有括號、1 題無括號，並隨機排列次序
+    let parenFlags = [];
+    if (topicId === 'p3_mixAddSub34') {
+      parenFlags = [true, true, false];
+      for (let i = parenFlags.length - 1; i > 0; i--) {
+        const j = rand(0, i);
+        [parenFlags[i], parenFlags[j]] = [parenFlags[j], parenFlags[i]];
+      }
+    }
     
     for (let i = 0; i < questionCount; i++) {
-      currentQuestions.push(createQuestion(topicId));
+      const opts = topicId === 'p3_mixAddSub34' ? { useParens: parenFlags[i] } : {};
+      currentQuestions.push(createQuestion(topicId, opts));
     }
 
     showAns = false;
