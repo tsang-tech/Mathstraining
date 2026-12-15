@@ -67,9 +67,10 @@
     p3: [
       { id: 'p3_div', name: '表內除法 (無餘數)' },
       { id: 'p3_addsub3', name: '三位數加減法' },
-      { id: 'p3_mixAddSub34', name: '三位或四位數加減混合 (含括號)' }, /* 已更新 */
+      { id: 'p3_mixAddSub34', name: '三位或四位數加減混合 (含括號)' },
       { id: 'p3_mul2x1', name: '兩位數乘一位數' },
       { id: 'p3_mul3x1', name: '三位數乘一位數' },
+      { id: 'p3_mixMulAddSub', name: '乘加或乘減混合 (可含括號)' }, /* 新增 */
       { id: 'p3_div2x1', name: '兩位數除以一位數 (可有餘數)' },
       { id: 'p3_div3x1', name: '三位數除以一位數 (可有餘數)' },
       { id: 'p3_mixMulDiv', name: '乘除混合運算' },
@@ -103,6 +104,15 @@
 
   function rand(min, max) {
     return Math.floor(Math.random() * (max - min + 1)) + min;
+  }
+
+  function shuffle(arr) {
+    const copy = [...arr];
+    for (let i = copy.length - 1; i > 0; i--) {
+      const j = rand(0, i);
+      [copy[i], copy[j]] = [copy[j], copy[i]];
+    }
+    return copy;
   }
 
   function gcd(a, b) {
@@ -220,6 +230,174 @@
     return { question: q, answer: a };
   }
 
+  // 新增：產生小三「乘加或乘減混合 (可含括號)」，嚴格確保乘法最多為「三位數 × 一位數」
+  function createP3MixMulAddSub(mode) {
+    let q = '', a = '';
+    const c = rand(2, 9); // 乘數必為一位數
+
+    if (mode === 'frontParen') {
+      // 括號在前兩個數：(n1 + n2) × c 或 (n1 - n2) × c
+      if (Math.random() < 0.5) {
+        const sum = rand(25, 450); // 確保總和最多為三位數
+        const n1 = rand(10, sum - 10);
+        const n2 = sum - n1;
+        q = `(${n1} + ${n2}) × ${c} = ?`;
+        a = `${sum * c}`;
+      } else {
+        const n1 = rand(60, 600);
+        const n2 = rand(15, n1 - 15); // 差為 15 至 585（最多三位數）
+        q = `(${n1} - ${n2}) × ${c} = ?`;
+        a = `${(n1 - n2) * c}`;
+      }
+    } else if (mode === 'backParen') {
+      // 括號在後兩個數：c × (n1 + n2) 或 c × (n1 - n2)
+      if (Math.random() < 0.5) {
+        const sum = rand(25, 450);
+        const n1 = rand(10, sum - 10);
+        const n2 = sum - n1;
+        q = `${c} × (${n1} + ${n2}) = ?`;
+        a = `${c * sum}`;
+      } else {
+        const n1 = rand(60, 600);
+        const n2 = rand(15, n1 - 15);
+        q = `${c} × (${n1} - ${n2}) = ?`;
+        a = `${c * (n1 - n2)}`;
+      }
+    } else {
+      // 無括號：考核先乘後加減（被乘數最多三位數，乘數為一位數）
+      const subType = rand(1, 4);
+      const b = Math.random() < 0.5 ? rand(100, 250) : rand(12, 99);
+      const prod = b * c;
+
+      if (subType === 1) {
+        // n1 + b × c
+        const n1 = rand(20, 500);
+        q = `${n1} + ${b} × ${c} = ?`;
+        a = `${n1 + prod}`;
+      } else if (subType === 2) {
+        // n1 - b × c
+        const n1 = rand(prod + 20, prod + 500);
+        q = `${n1} - ${b} × ${c} = ?`;
+        a = `${n1 - prod}`;
+      } else if (subType === 3) {
+        // b × c + n1
+        const n1 = rand(20, 500);
+        q = `${b} × ${c} + ${n1} = ?`;
+        a = `${prod + n1}`;
+      } else {
+        // b × c - n1
+        const n1 = rand(15, prod - 15);
+        q = `${b} × ${c} - ${n1} = ?`;
+        a = `${prod - n1}`;
+      }
+    }
+
+    return { question: q, answer: a };
+  }
+
+  // 更新：產生小四「四則混合運算 (含括號)」，支援括號在前、括號在後及無括號三種變化
+  function createP4FourOps(mode) {
+    let q = '', a = '';
+
+    if (mode === 'frontParen') {
+      // 括號在前兩個數
+      const subType = rand(1, 4);
+      if (subType === 1) {
+        // (n1 + n2) × n3
+        const n1 = rand(12, 60), n2 = rand(8, 50), n3 = rand(2, 15);
+        q = `(${n1} + ${n2}) × ${n3} = ?`;
+        a = `${(n1 + n2) * n3}`;
+      } else if (subType === 2) {
+        // (n1 - n2) × n3
+        const n1 = rand(30, 99), n2 = rand(10, n1 - 5), n3 = rand(2, 15);
+        q = `(${n1} - ${n2}) × ${n3} = ?`;
+        a = `${(n1 - n2) * n3}`;
+      } else if (subType === 3) {
+        // (n1 + n2) ÷ n3（確保整除）
+        const n3 = rand(3, 15);
+        const qVal = rand(5, 25);
+        const total = n3 * qVal;
+        const n1 = rand(Math.floor(total * 0.2), Math.floor(total * 0.8));
+        const n2 = total - n1;
+        q = `(${n1} + ${n2}) ÷ ${n3} = ?`;
+        a = `${qVal}`;
+      } else {
+        // (n1 - n2) ÷ n3（確保整除）
+        const n3 = rand(3, 15);
+        const qVal = rand(4, 20);
+        const diff = n3 * qVal;
+        const n2 = rand(10, 80);
+        const n1 = diff + n2;
+        q = `(${n1} - ${n2}) ÷ ${n3} = ?`;
+        a = `${qVal}`;
+      }
+    } else if (mode === 'backParen') {
+      // 括號在後兩個數
+      const subType = rand(1, 4);
+      if (subType === 1) {
+        // n1 × (n2 + n3)
+        const n1 = rand(2, 15), n2 = rand(12, 50), n3 = rand(8, 40);
+        q = `${n1} × (${n2} + ${n3}) = ?`;
+        a = `${n1 * (n2 + n3)}`;
+      } else if (subType === 2) {
+        // n1 × (n2 - n3)
+        const n1 = rand(2, 15), n2 = rand(30, 95), n3 = rand(10, n2 - 5);
+        q = `${n1} × (${n2} - ${n3}) = ?`;
+        a = `${n1 * (n2 - n3)}`;
+      } else if (subType === 3) {
+        // n1 ÷ (n2 + n3)（確保整除）
+        const divisor = rand(6, 24);
+        const n2 = rand(2, divisor - 2);
+        const n3 = divisor - n2;
+        const qVal = rand(4, 25);
+        const n1 = divisor * qVal;
+        q = `${n1} ÷ (${n2} + ${n3}) = ?`;
+        a = `${qVal}`;
+      } else {
+        // n1 ÷ (n2 - n3)（確保整除）
+        const divisor = rand(4, 18);
+        const n3 = rand(5, 35);
+        const n2 = divisor + n3;
+        const qVal = rand(4, 25);
+        const n1 = divisor * qVal;
+        q = `${n1} ÷ (${n2} - ${n3}) = ?`;
+        a = `${qVal}`;
+      }
+    } else {
+      // 無括號：考核先乘除後加減
+      const subType = rand(1, 4);
+      if (subType === 1) {
+        // n1 + n2 × n3
+        const n1 = rand(20, 150), n2 = rand(11, 35), n3 = rand(2, 12);
+        q = `${n1} + ${n2} × ${n3} = ?`;
+        a = `${n1 + n2 * n3}`;
+      } else if (subType === 2) {
+        // n1 - n2 × n3
+        const n2 = rand(8, 25), n3 = rand(2, 12);
+        const prod = n2 * n3;
+        const n1 = rand(prod + 15, prod + 150);
+        q = `${n1} - ${n2} × ${n3} = ?`;
+        a = `${n1 - prod}`;
+      } else if (subType === 3) {
+        // n1 + n2 ÷ n3（確保整除）
+        const n3 = rand(3, 15), qVal = rand(4, 25);
+        const n2 = n3 * qVal;
+        const n1 = rand(20, 150);
+        q = `${n1} + ${n2} ÷ ${n3} = ?`;
+        a = `${n1 + qVal}`;
+      } else {
+        // n1 - n2 ÷ n3（確保整除）
+        const n3 = rand(3, 15), qVal = rand(4, 25);
+        const n2 = n3 * qVal;
+        const n1 = rand(qVal + 15, qVal + 150);
+        q = `${n1} - ${n2} ÷ ${n3} = ?`;
+        a = `${n1 - qVal}`;
+      }
+    }
+
+    return { question: q, answer: a };
+  }
+
   function updateTopics() {
     const grade = document.getElementById('gradeSelect').value;
     const topicSelect = document.getElementById('topicSelect');
@@ -312,7 +490,6 @@
         }
         break;
       }
-      // 已更新：三位或四位數加減混合 (含括號)
       case 'p3_mixAddSub34': {
         return createP3MixAddSub34(Boolean(options.useParens));
       }
@@ -327,6 +504,10 @@
         q = `${n1} × ${n2} = ?`;
         a = `${n1 * n2}`;
         break;
+      }
+      // 新增：小三乘加或乘減混合 (可含括號)
+      case 'p3_mixMulAddSub': {
+        return createP3MixMulAddSub(options.mode || 'noParen');
       }
       case 'p3_div2x1': {
         let dividend = rand(10, 99);
@@ -388,11 +569,9 @@
       }
 
       // 小四
+      // 已更新：四則混合運算 (含括號)
       case 'p4_fourOps': {
-        let n1 = rand(10, 50), n2 = rand(2, 10), n3 = rand(2, 5);
-        q = `(${n1} + ${n2}) × ${n3} = ?`;
-        a = `${(n1 + n2) * n3}`;
-        break;
+        return createP4FourOps(options.mode || 'frontParen');
       }
       case 'p4_fracAdd': {
         let den = rand(5, 12);
@@ -522,15 +701,22 @@
     // 小三加減混合：3 題中固定 2 題有括號、1 題無括號，並隨機排列次序
     let parenFlags = [];
     if (topicId === 'p3_mixAddSub34') {
-      parenFlags = [true, true, false];
-      for (let i = parenFlags.length - 1; i > 0; i--) {
-        const j = rand(0, i);
-        [parenFlags[i], parenFlags[j]] = [parenFlags[j], parenFlags[i]];
-      }
+      parenFlags = shuffle([true, true, false]);
+    }
+
+    // 小三乘加減混合 / 小四四則混合：3 題中固定包含「括號在前」、「括號在後」、「無括號」各 1 題，隨機排列
+    let mixedModes = [];
+    if (topicId === 'p3_mixMulAddSub' || topicId === 'p4_fourOps') {
+      mixedModes = shuffle(['frontParen', 'backParen', 'noParen']);
     }
     
     for (let i = 0; i < questionCount; i++) {
-      const opts = topicId === 'p3_mixAddSub34' ? { useParens: parenFlags[i] } : {};
+      let opts = {};
+      if (topicId === 'p3_mixAddSub34') {
+        opts = { useParens: parenFlags[i] };
+      } else if (topicId === 'p3_mixMulAddSub' || topicId === 'p4_fourOps') {
+        opts = { mode: mixedModes[i] };
+      }
       currentQuestions.push(createQuestion(topicId, opts));
     }
 
